@@ -1049,17 +1049,27 @@ class URDF:
         origin = np.eye(4) if joint.origin is None else joint.origin
 
         if joint.mimic is not None:
-            if joint.mimic.joint in self.actuated_joint_names:
-                mimic_joint_index = self.actuated_joint_names.index(joint.mimic.joint)
-                q = (
-                    self._cfg[mimic_joint_index] * joint.mimic.multiplier
-                    + joint.mimic.offset
-                )
+            mimic_joint = joint
+            multiplier = 1.0
+            offset = 0.0
+            visited = set()
+            while mimic_joint is not None and mimic_joint.mimic is not None:
+                if mimic_joint.name in visited:
+                    raise ValueError(f"Mimic joint cycle detected at '{mimic_joint.name}'")
+                visited.add(mimic_joint.name)
+                offset += multiplier * mimic_joint.mimic.offset
+                multiplier *= mimic_joint.mimic.multiplier
+                source_name = mimic_joint.mimic.joint
+                mimic_joint = self._joint_map.get(source_name)
+
+            if source_name in self.actuated_joint_names:
+                mimic_joint_index = self.actuated_joint_names.index(source_name)
+                q = self._cfg[mimic_joint_index] * multiplier + offset
             else:
                 _logger.warning(
-                    f"Joint '{joint.name}' is supposed to mimic '{joint.mimic.joint}'. But this joint is not actuated - will assume (0.0 + offset)."
+                    f"Joint '{joint.name}' is supposed to mimic '{source_name}'. But this joint is not actuated - will assume (0.0 + offset)."
                 )
-                q = 0.0 + joint.mimic.offset
+                q = offset
 
         if joint.type in ["revolute", "prismatic", "continuous"]:
             if q is None:
