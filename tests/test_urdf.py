@@ -156,3 +156,15 @@ def test_geometric_primitives():
         )
         assert urdf_model.link_map["link_0"].visuals[2].geometry.cylinder.radius == 11
         assert urdf_model.link_map["link_0"].visuals[2].geometry.cylinder.length == 4
+
+
+def test_write_xml_string_kwargs():
+    urdf_model = urdf.URDF(robot=_create_robot())
+    urdf_model.robot.links.append(urdf.Link(name="link_0"))
+
+    assert urdf_model.write_xml_string().startswith(b"<?xml")
+    assert b"\n  <link" in urdf_model.write_xml_string(pretty_print=True)
+    assert (
+        urdf_model.write_xml_string(encoding="unicode", xml_declaration=False)
+        == '<robot name="test_robot"><link name="link_0"/></robot>'
+    )

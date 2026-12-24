@@ -1461,11 +1461,15 @@ class URDF:
     def write_xml_string(self, **kwargs):
         """Write URDF model to a string.
 
+        Args:
+            **kwargs: Arguments delegated to lxml.etree.tostring.
+
         Returns:
             str: String of the xml representation of the URDF model.
         """
+        kwargs.setdefault("xml_declaration", True)
         xml_element = self.write_xml()
-        return etree.tostring(xml_element, xml_declaration=True, *kwargs)
+        return etree.tostring(xml_element, **kwargs)
 
     def write_xml_file(self, fname):
         """Write URDF model to an xml file.
