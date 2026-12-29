@@ -1,6 +1,7 @@
 import pytest
 import os
 import io
+import numpy as np
 
 from yourdfpy import urdf
 
@@ -156,3 +157,31 @@ def test_geometric_primitives():
         )
         assert urdf_model.link_map["link_0"].visuals[2].geometry.cylinder.radius == 11
         assert urdf_model.link_map["link_0"].visuals[2].geometry.cylinder.length == 4
+
+
+def test_split_along_nested_joints():
+    robot = urdf.Robot(name="chain")
+    robot.links = [urdf.Link(name=f"l{i}") for i in range(4)]
+    robot.joints = [
+        urdf.Joint(
+            name=f"j{i}",
+            type=joint_type,
+            parent=f"l{i - 1}",
+            child=f"l{i}",
+            axis=np.array([0.0, 0.0, 1.0]),
+        )
+        for i, joint_type in enumerate(["revolute", "fixed", "fixed"], start=1)
+    ]
+
+    parts = urdf.URDF(robot=robot).split_along_joints("fixed")
+
+    assert [[l.name for l in part.robot.links] for _, part in parts] == [
+        ["l0", "l1"],
+        ["l2"],
+        ["l3"],
+    ]
+    assert [[j.name for j in part.robot.joints] for _, part in parts] == [
+        ["j1"],
+        [],
+        [],
+    ]
