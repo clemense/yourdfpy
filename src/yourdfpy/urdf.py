@@ -1370,9 +1370,14 @@ class URDF:
         # this includes `node`
         return self._scene.graph.transforms.successors(node)
 
-    def _create_subrobot(self, robot_name, root_link_name):
+    def _create_subrobot(self, robot_name, root_link_name, stop_link_names=()):
         subrobot = Robot(name=robot_name)
-        subnodes = self._successors(node=root_link_name)
+        subnodes = set(self._successors(node=root_link_name))
+
+        # leave out the subtrees that start at another stop link
+        for stop_link_name in stop_link_names:
+            if stop_link_name != root_link_name and stop_link_name in subnodes:
+                subnodes -= set(self._successors(node=stop_link_name))
 
         if len(subnodes) > 0:
             for node in subnodes:
@@ -1404,11 +1409,13 @@ class URDF:
 
         # find all relevant joints
         joint_names = [j.name for j in self.robot.joints if j.type in joint_types]
+        split_link_names = [self.joint_map[name].child for name in joint_names]
         for joint_name in joint_names:
             root_link = self.link_map[self.joint_map[joint_name].child]
             new_robot = self._create_subrobot(
                 robot_name=root_link.name,
                 root_link_name=root_link.name,
+                stop_link_names=split_link_names,
             )
 
             result.append(
